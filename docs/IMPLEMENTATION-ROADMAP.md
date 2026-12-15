@@ -123,3 +123,46 @@ Review this roadmap during every engineering audit and before significant releas
 | Date | Review | Result |
 |---|---|---|
 | 2026-12-14 | Common roadmap baseline created | Project-specific implementation and security state remains NOT ASSESSED pending evidence-based audit |
+
+
+## 12. Evidence-based review — 2026-12-15
+
+### Scope actually inspected
+
+Reviewed `README.md`, this roadmap, `start.sh`, `scripts/self_update.sh`, `scripts/set_wifi.sh`, `scripts/upgrade_os.sh`, `scripts/install_hotspot.sh`, `enable raspi feature.bat`, `ssh access.bat`, and `.github/workflows/shell-validate.yml`. This was a targeted source review, not a complete audit of every file under `scripts/`, `asset/`, or `Reference/`. No device was accessed and no script was executed.
+
+### Confirmed findings
+
+| ID | Severity / confidence | Evidence | Impact and affected assets | Remediation and verification | Status / residual risk |
+|---|---|---|---|---|---|
+| VERTIGO-SEC-002 | HIGH / High | `scripts/install_hotspot.sh` writes a fixed WPA passphrase into generated hostapd configuration. | Every device provisioned with this script may share a publicly discoverable Wi-Fi credential, enabling unauthorized hotspot access and lateral access to connected devices. | Generate a unique high-entropy credential per device during an authenticated provisioning flow; do not commit or print it; protect the resulting file with restrictive ownership/mode; test that two devices receive different credentials and unauthenticated clients cannot join. | OPEN. Existing deployed devices may retain the shared credential until separately remediated; deployment scope is NOT ASSESSED. |
+| VERTIGO-OPS-002 | HIGH / High | `scripts/self_update.sh` clones the mutable `main` branch and replaces `/boot/vertigo`; the current updater validates required files and shell syntax but does not verify a signed release or trusted immutable digest. | A compromised repository/account or branch could distribute arbitrary privileged provisioning scripts to devices. Rollback only occurs for the immediate failed move, not for a bad update that passes syntax checks. | Update only from an approved immutable tag/commit; verify signed release metadata/artifact using a trust root provisioned out-of-band; stage, perform device-specific health checks, retain last-known-good release and support explicit rollback. Test tampered artifact rejection, wrong signer rejection, interrupted install recovery and post-install health failure rollback. | OPEN. No deployed updater execution or device inventory inspected. |
+| VERTIGO-OPS-003 | MEDIUM / High | `start.sh` installs a user crontab entry for a root-invoked startup script, copies the source tree into `/boot/vertigo`, and later invokes multiple privileged scripts without global fail-fast handling. | Partial provisioning can leave a device in an inconsistent network/boot state while later steps continue. Repeated runs may accumulate or preserve unexpected scheduled behavior. | Make provisioning idempotent; validate prerequisites and target OS first; use explicit error handling and transactional phases; inspect and reconcile existing cron entries; provide a dry-run and rollback. Test repeated execution, failure injection at each phase and clean uninstall. | OPEN. Runtime behavior on current Raspberry Pi OS NOT ASSESSED. |
+| VERTIGO-SEC-003 | MEDIUM / High | `enable raspi feature.bat` copies scripts to a fixed SMB administrative share and a removable drive without verifying the target identity or integrity. | A wrong or compromised destination could receive provisioning code or a device could execute stale/modified copies. | Validate target identity and permissions, use authenticated transfer, verify signed/hash-manifested release contents and fail closed on mismatch. Test wrong-share, disconnected-share and tampered-file cases. | OPEN. Share ACLs and endpoint protections NOT ASSESSED. |
+
+### Existing safeguards and limitations
+
+- The shell-validation workflow has repository-wide Bash syntax checks, read-only GitHub token permissions, concurrency control and a SHA-pinned checkout action.
+- It checks updater invariants, but these grep-based assertions do not establish runtime safety, authenticity of update content, or rollback after a bad-but-syntactically-valid release.
+- README correctly warns that the 2021 provisioning implementation is not validated for current Raspberry Pi OS and that automatic updates are not enabled by default.
+- `scripts/self_update.sh` uses staging and a backup directory for its replacement operation, but it deletes the backup immediately after a successful move without an application/device health gate.
+- The checked-in hotspot script includes a static credential. The literal value is intentionally not repeated in this roadmap.
+- The repository's exact supported OS/device matrix, deployed device count, live Wi-Fi credential reuse, cron state, SMB permissions and current device exposure remain NOT ASSESSED.
+
+### Standards and verification mapping
+
+- NIST SSDF 1.1: PO.1/PO.3 (security requirements and toolchain), PS.1/PS.2 (protect software and release integrity), PW.4/PW.7 (secure implementation and review), RV.1 (vulnerability response).
+- CWE: CWE-798 (hard-coded credentials), CWE-494 (download of code without integrity/authenticity verification), CWE-693 (protection mechanism failure), CWE-703 (improper check/handling of exceptional conditions).
+- SLSA / OpenSSF: immutable source reference, verified provenance, protected release workflow and dependency/repository health evidence.
+- CIS/platform guidance: apply the Raspberry Pi OS/Debian host baseline and systemd/network service hardening only after the supported OS release is defined.
+- OWASP ASVS is not directly applicable to the inspected shell/device provisioning surface; do not assign a web/API verification level unless a web/API component is identified.
+
+### Release gate additions
+
+Do not enable unattended update or production provisioning until: unique device credentials are generated; update authenticity is verified against an out-of-band trust root; supported Raspberry Pi OS versions are tested; provisioning is idempotent and failure-safe; a bad update is automatically rolled back after health-check failure; and device recovery is rehearsed. Required evidence includes automated shell tests plus a hardware test report on each supported OS/device combination.
+
+### Review log
+
+| Date | Review | Result |
+|---|---|---|
+| 2026-12-15 | Targeted scripts, updater, Windows helper and CI review | Four findings recorded; no tests/device validation performed; all findings remain open |
