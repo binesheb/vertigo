@@ -17,7 +17,7 @@ This repository preserves a 2021 implementation. It is **not yet validated again
 
 ### Automatic update
 
-The repository contains `scripts/self_update.sh` as a legacy device-side self-update mechanism. It is intentionally **not enabled by default**: the current implementation replaces the working copy wholesale and should be validated before unattended use. Automatic updates should only be enabled after a tested Raspberry Pi OS compatibility matrix, release pinning, integrity checks, and rollback support are added.
+The repository contains `scripts/self_update.sh` as a legacy device-side self-update mechanism. It is intentionally **not enabled by default**: the updater defaults to CHECK_ONLY=1 and only validates the candidate. Applying requires CHECK_ONLY=0 and EXPECTED_COMMIT set to the approved full main SHA. It refuses non-Git or dirty installations, stages beside the target, and retains the previous directory until device health is checked. This is not a signed-release or hardware qualification mechanism. Automatic updates should only be enabled after a tested Raspberry Pi OS compatibility matrix, release pinning, integrity checks, and rollback support are added.
 
 ### Manual update
 

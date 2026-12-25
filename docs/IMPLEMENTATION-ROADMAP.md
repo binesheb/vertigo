@@ -166,3 +166,10 @@ Do not enable unattended update or production provisioning until: unique device 
 | Date | Review | Result |
 |---|---|---|
 | 2026-12-15 | Targeted scripts, updater, Windows helper and CI review | Four findings recorded; no tests/device validation performed; all findings remain open |
+
+
+### Installation and update follow-up — 2026-12-25
+
+VERTIGO-OPS-002 remains **OPEN**: updater now defaults to check-only, requires an approved exact SHA for apply, refuses non-Git migrations, stages on the target filesystem, and retains previous copy. Signed provenance, health-based automatic rollback and hardware OS validation remain dependencies. Acceptance: wrong SHA/dirty and non-Git target refused; staging copy failure leaves target intact; successful replacement retains rollback; health failure recovery rehearsed. Source implementation only, no hardware test.
+
+VERTIGO-OPS-003 remains **OPEN**: PyQt and OS package helpers now fail on package-manager errors; removed duplicated metadata update and misleading reboot claim. The legacy start/hotspot orchestration is not production-ready: it assumes legacy boot/home paths, mutates network/cron and contains accidental command-like directory-listing text. Hotspot uses a fixed credential, non-idempotent configuration edits and moves/deletes setup files. Do not deploy before supported OS selection, unique credential setup, backups, idempotence, failure injection and physical recovery tests. Reviewer: maintenance, 2026-12-25.
